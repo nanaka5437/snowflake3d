@@ -66,7 +66,9 @@ void GravnerGriffeathModel::step() {
 
     // ===== (i) 拡散: 非付着セルの拡散質量を 7 点平均。 =====
     //          付着セルは反射境界(隣の値を自セル値で置換)。
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int ri = 1; ri < D_ - 1; ++ri) {
         for (int qi = 1; qi < D_ - 1; ++qi) {
             const int idx = index(qi, ri);
@@ -83,7 +85,9 @@ void GravnerGriffeathModel::step() {
     d_.swap(dn_);
 
     // 境界マスク(このステップで処理する非付着セル)
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int ri = 1; ri < D_ - 1; ++ri)
         for (int qi = 1; qi < D_ - 1; ++qi) {
             const int idx = index(qi, ri);
@@ -93,7 +97,9 @@ void GravnerGriffeathModel::step() {
         }
 
     // ===== (ii) 凍結 =====
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int ri = 1; ri < D_ - 1; ++ri)
         for (int qi = 1; qi < D_ - 1; ++qi) {
             const int idx = index(qi, ri);
@@ -104,7 +110,9 @@ void GravnerGriffeathModel::step() {
         }
 
     // ===== (iii) 付着 =====（隣接数判定は同時更新のためマスクに記録し後で反映）
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int ri = 1; ri < D_ - 1; ++ri)
         for (int qi = 1; qi < D_ - 1; ++qi) {
             const int idx = index(qi, ri);
@@ -136,7 +144,9 @@ void GravnerGriffeathModel::step() {
     }
 
     // ===== (iv) 融解 =====（このステップの境界セルに作用）
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int ri = 1; ri < D_ - 1; ++ri)
         for (int qi = 1; qi < D_ - 1; ++qi) {
             const int idx = index(qi, ri);

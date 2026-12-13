@@ -34,7 +34,9 @@ void ReiterModel::grow(int newRadius) {
 
 void ReiterModel::step() {
     // 1) 受容性判定 + u/v 分離
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int ri = 0; ri < D_; ++ri) {
         for (int qi = 0; qi < D_; ++qi) {
             const int dq = qi - c_;
@@ -42,8 +44,7 @@ void ReiterModel::step() {
             const int idx = index(qi, ri);
 
             if (!inHex(dq, dr)) {
-                s_[idx] = beta; // リザーバ
-                u_[idx] = beta;
+                u_[idx] = beta; // リザーバ(Pass 1 では s_ を書き換えない)
                 v_[idx] = 0.0;
                 continue;
             }
@@ -68,11 +69,13 @@ void ReiterModel::step() {
 
     // 2) 拡散(拡散部 u のみ) + 3) 合成
     const double half = alpha * 0.5;
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
-    for (int ri = 1; ri < D_ - 1; ++ri) {
-        for (int qi = 1; qi < D_ - 1; ++qi) {
-            if (!inHex(qi - c_, ri - c_)) continue;
+#endif
+    for (int ri = 0; ri < D_; ++ri) {
+        for (int qi = 0; qi < D_; ++qi) {
             const int idx = index(qi, ri);
+            if (!inHex(qi - c_, ri - c_)) { s_[idx] = beta; continue; }
             double sum = 0.0;
             for (int k = 0; k < 6; ++k)
                 sum += u_[index(qi + dqN_[k], ri + drN_[k])];
