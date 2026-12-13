@@ -11,6 +11,8 @@ served stale, and it always points at assets that match it.
 """
 
 import hashlib
+import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -21,9 +23,20 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()[:8]
 
 
+def replace_required(text: str, pattern: str, replacement: str, label: str) -> str:
+    new_text, count = re.subn(pattern, replacement, text)
+    if count == 0:
+        raise RuntimeError(f"failed to patch {label}")
+    return new_text
+
+
 def main(build_dir: str, out_dir: str) -> int:
-    build = Path(build_dir)
-    out = Path(out_dir)
+    build = Path(build_dir).resolve()
+    out = Path(out_dir).resolve()
+
+    if build == out:
+        print("error: build-dir and out-dir must be different directories", file=sys.stderr)
+        return 1
 
     missing = [f for f in (f"{APP}.js", f"{APP}.wasm", "qtloader.js", "index.html")
                if not (build / f).is_file()]
@@ -31,32 +44,55 @@ def main(build_dir: str, out_dir: str) -> int:
         print(f"error: missing build output: {', '.join(missing)}", file=sys.stderr)
         return 1
 
-    out.mkdir(parents=True, exist_ok=True)
-
     # ── wasm ───────────────────────────────────────────────────────────────
     wasm = (build / f"{APP}.wasm").read_bytes()
     wasm_name = f"{APP}.{digest(wasm)}.wasm"
-    (out / wasm_name).write_bytes(wasm)
 
     # ── emscripten glue: it loads the wasm by name, so patch before hashing ─
     js = (build / f"{APP}.js").read_text(encoding="utf-8")
-    if f'"{APP}.wasm"' not in js:
-        print(f"error: {APP}.js does not reference {APP}.wasm as expected",
-              file=sys.stderr)
+    try:
+        js = replace_required(
+            js,
+            rf"""(['"]){re.escape(APP)}\.wasm\1""",
+            lambda m: f"{m.group(1)}{wasm_name}{m.group(1)}",
+            f"{APP}.js -> {APP}.wasm",
+        )
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
         return 1
-    js = js.replace(f'"{APP}.wasm"', f'"{wasm_name}"')
     js_name = f"{APP}.{digest(js.encode('utf-8'))}.js"
-    (out / js_name).write_text(js, encoding="utf-8")
 
     # ── Qt loader ──────────────────────────────────────────────────────────
     loader = (build / "qtloader.js").read_bytes()
     loader_name = f"qtloader.{digest(loader)}.js"
-    (out / loader_name).write_bytes(loader)
 
     # ── page shell ─────────────────────────────────────────────────────────
     html = (build / "index.html").read_text(encoding="utf-8")
-    html = html.replace(f'src="{APP}.js"', f'src="{js_name}"')
-    html = html.replace('src="qtloader.js"', f'src="{loader_name}"')
+    try:
+        html = replace_required(
+            html,
+            rf"""src=(['"]){re.escape(APP)}\.js\1""",
+            lambda m: f"src={m.group(1)}{js_name}{m.group(1)}",
+            f"index.html -> {APP}.js",
+        )
+        html = replace_required(
+            html,
+            r"""src=(['"])qtloader\.js\1""",
+            lambda m: f"src={m.group(1)}{loader_name}{m.group(1)}",
+            "index.html -> qtloader.js",
+        )
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+
+    # Clean previous output to avoid accumulating stale hashed files
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    (out / wasm_name).write_bytes(wasm)
+    (out / js_name).write_text(js, encoding="utf-8")
+    (out / loader_name).write_bytes(loader)
     (out / "index.html").write_text(html, encoding="utf-8")
 
     for f in sorted(out.iterdir()):

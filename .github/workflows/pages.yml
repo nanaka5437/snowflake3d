@@ -14,8 +14,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Let a running deployment finish before starting the next one
 concurrency:
@@ -28,16 +26,14 @@ env:
   EM_VERSION: '4.0.7'
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
 
       - name: Install Emscripten
-        uses: mymindstorm/setup-emsdk@v16
+        uses: emscripten-core/setup-emsdk@v16
         with:
           version: ${{ env.EM_VERSION }}
           actions-cache-folder: emsdk-cache
@@ -53,6 +49,7 @@ jobs:
           host:    linux
           target:  desktop
           arch:    linux_gcc_64
+          dir:     ${{ runner.temp }}/qt-host
           modules: qtquick3d qtshadertools
           cache:   true
 
@@ -66,16 +63,19 @@ jobs:
           host:    all_os
           target:  wasm
           arch:    wasm_singlethread
+          dir:     ${{ runner.temp }}/qt-wasm
           modules: qtquick3d qtshadertools
           cache:   true
 
       - name: Configure
         run: |
+          if [ -z "$QT_ROOT_DIR" ]; then
+            echo "error: QT_ROOT_DIR is empty" >&2
+            exit 1
+          fi
           # the wasm archive does not carry the executable bit on its scripts
           chmod +x "$QT_ROOT_DIR/bin/"* "$QT_ROOT_DIR/libexec/"* || true
-          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DQT_HOST_PATH="$QT_HOST_ROOT"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build             -DCMAKE_BUILD_TYPE=Release             -DQT_HOST_PATH="$QT_HOST_ROOT"
 
       - name: Build
         run: cmake --build build --parallel
@@ -91,5 +91,16 @@ jobs:
         with:
           path: dist
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5

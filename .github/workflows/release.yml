@@ -7,15 +7,16 @@ on:
   workflow_dispatch:   # 手動実行(タグなしでもビルド検証可能)
 
 permissions:
-  contents: write
+  contents: read
 
 env:
-  QT_VERSION: '6.8.1'
+  QT_VERSION: '6.8.1'  # ubuntu-22.04 等の互換性のため LTS 系を維持
 
 jobs:
   # ---------------- Windows (zip) ----------------
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
 
@@ -27,6 +28,7 @@ jobs:
           target: desktop
           arch: win64_msvc2022_64
           modules: 'qtquick3d qtshadertools'
+          cache: true
 
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -34,13 +36,15 @@ jobs:
       - name: Configure & build
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Deploy (windeployqt)
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item build\Release\Snowflake3D.exe dist\
-          windeployqt --release --compiler-runtime --qmldir qml dist\Snowflake3D.exe
+          Copy-Item build\Release\Snowflake3D.exe dist          windeployqt --release --compiler-runtime --qmldir qml dist\Snowflake3D.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package zip
         run: Compress-Archive -Path dist\* -DestinationPath Snowflake3D-windows-x64.zip
@@ -53,15 +57,14 @@ jobs:
   # ---------------- Linux (AppImage) ----------------
   build-linux:
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
 
       - name: Install system deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ninja-build \
-            libgl1-mesa-dev libxkbcommon-dev libvulkan-dev \
-            libxcb-cursor0 libfuse2
+          sudo apt-get install -y build-essential ninja-build             libgl1-mesa-dev libxkbcommon-dev libvulkan-dev             libxcb-cursor0 libfuse2
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -71,6 +74,7 @@ jobs:
           target: desktop
           arch: linux_gcc_64
           modules: 'qtquick3d qtshadertools'
+          cache: true
 
       - name: Configure & build
         run: |
@@ -85,26 +89,23 @@ jobs:
           export APPIMAGE_EXTRACT_AND_RUN=1
           export QML_SOURCES_PATHS="$PWD/qml"
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
-          ./linuxdeploy-x86_64.AppImage \
-            --appdir AppDir \
-            -e build/Snowflake3D \
-            -d packaging/Snowflake3D.desktop \
-            -i packaging/Snowflake3D.png \
-            --plugin qt \
-            --output appimage
-          # 出力(Snowflake...)だけをリネーム(ツールの linuxdeploy*.AppImage は除外)
-          mv Snowflake*.AppImage Snowflake3D-linux-x86_64.AppImage
+          export OUTPUT="Snowflake3D-linux-x86_64.AppImage"
+          ./linuxdeploy-x86_64.AppImage             --appdir AppDir             -e build/Snowflake3D             -d packaging/Snowflake3D.desktop             -i packaging/Snowflake3D.png             --plugin qt             --output appimage
+          test -f Snowflake3D-linux-x86_64.AppImage
 
       - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: Snowflake3D-linux-x86_64.AppImage
 
-  # ---------------- Release (tag のときだけ) ----------------
+  # ---------------- Release (tag push のときだけ) ----------------
   release:
     needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     steps:
       - uses: actions/download-artifact@v8
 
@@ -114,4 +115,5 @@ jobs:
           files: |
             windows/Snowflake3D-windows-x64.zip
             linux/Snowflake3D-linux-x86_64.AppImage
+          fail_on_unmatched_files: true
           generate_release_notes: true

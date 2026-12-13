@@ -7,3 +7,4 @@ Exec=Snowflake3D
 Icon=Snowflake3D
 Categories=Science;Education;Graphics;
 Terminal=false
+StartupWMClass=Snowflake3D
