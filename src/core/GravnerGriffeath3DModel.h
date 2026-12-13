@@ -1,6 +1,5 @@
 #pragma once
 
-#include <random>
 #include <vector>
 
 #include "Crystal3DModel.h"
@@ -44,7 +43,6 @@ private:
     std::vector<char> a_;
     std::vector<double> b_, cm_, d_, dn_;
     std::vector<char> boundary_, attachMask_;
-    std::mt19937 rng_{12345};
 
     bool frozenAt(int qi, int ri, int z) const {
         return (z >= 0 && z < Hz_) && a_[index(qi, ri, z)] != 0;

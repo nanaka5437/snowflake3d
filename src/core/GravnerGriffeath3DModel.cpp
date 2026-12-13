@@ -10,7 +10,7 @@ GravnerGriffeath3DModel::GravnerGriffeath3DModel(int radius, int layers)
     b_.assign(n, 0.0);
     cm_.assign(n, 0.0);
     d_.assign(n, 0.0);
-    dn_.assign(n, 0.0);
+    dn_.assign(n, rho);
     boundary_.assign(n, 0);
     attachMask_.assign(n, 0);
     reset();
@@ -21,6 +21,7 @@ void GravnerGriffeath3DModel::reset() {
     std::fill(b_.begin(), b_.end(), 0.0);
     std::fill(cm_.begin(), cm_.end(), 0.0);
     std::fill(d_.begin(), d_.end(), rho);
+    std::fill(dn_.begin(), dn_.end(), rho);
     forEachSeed([&](int dq, int dr) {
         const int o = index(c_ + dq, c_ + dr, zc_);
         a_[o] = 1; cm_[o] = 1.0; d_[o] = 0.0;
@@ -38,7 +39,7 @@ void GravnerGriffeath3DModel::grow(int newRadius) {
     cm_ = regrid(cm_, oldD, oldC, 0.0);
     d_ = regrid(d_, oldD, oldC, rho);
     const size_t n = static_cast<size_t>(D_) * D_ * Hz_;
-    dn_.assign(n, 0.0);
+    dn_.assign(n, rho);
     boundary_.assign(n, 0);
     attachMask_.assign(n, 0);
     radiusCacheStep_ = -1;
@@ -52,8 +53,8 @@ void GravnerGriffeath3DModel::step() {
     // ===== (i) 拡散(反射境界、垂直は重み wv) =====
 #pragma omp parallel for schedule(static)
     for (int z = 0; z < Hz_; ++z)
-        for (int ri = 1; ri < D_ - 1; ++ri)
-            for (int qi = 1; qi < D_ - 1; ++qi) {
+        for (int ri = 0; ri < D_; ++ri)
+            for (int qi = 0; qi < D_; ++qi) {
                 const int idx = index(qi, ri, z);
                 if (!inHex(qi - c_, ri - c_)) { dn_[idx] = rho; continue; }
                 if (a_[idx]) { dn_[idx] = 0.0; continue; }
