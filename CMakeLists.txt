@@ -7,7 +7,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Quick Quick3D QuickControls2)
-find_package(OpenMP)
+if(NOT EMSCRIPTEN)
+    find_package(OpenMP)
+endif()
 
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -53,7 +55,7 @@ target_link_libraries(Snowflake3D PRIVATE
     Qt6::QuickControls2
 )
 
-if(OpenMP_CXX_FOUND)
+if(NOT EMSCRIPTEN AND OpenMP_CXX_FOUND)
     target_link_libraries(Snowflake3D PRIVATE OpenMP::OpenMP_CXX)
 endif()
 
@@ -79,4 +81,21 @@ endif()
 # Windows: GUI サブシステムにしてコンソールウィンドウを出さない
 if(WIN32)
     set_target_properties(Snowflake3D PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+
+# ===== Qt 非依存コアテスト (CTest) =====
+include(CTest)
+if(BUILD_TESTING AND NOT EMSCRIPTEN)
+    add_executable(test_core
+        tests/test_core.cpp
+        src/core/ReiterModel.cpp
+        src/core/GravnerGriffeathModel.cpp
+        src/core/Reiter3DModel.cpp
+        src/core/GravnerGriffeath3DModel.cpp
+    )
+    target_include_directories(test_core PRIVATE src/core)
+    if(OpenMP_CXX_FOUND)
+        target_link_libraries(test_core PRIVATE OpenMP::OpenMP_CXX)
+    endif()
+    add_test(NAME core_models COMMAND test_core)
 endif()
