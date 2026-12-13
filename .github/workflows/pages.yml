@@ -75,7 +75,9 @@ jobs:
           fi
           # the wasm archive does not carry the executable bit on its scripts
           chmod +x "$QT_ROOT_DIR/bin/"* "$QT_ROOT_DIR/libexec/"* || true
-          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build             -DCMAKE_BUILD_TYPE=Release             -DQT_HOST_PATH="$QT_HOST_ROOT"
+          "$QT_ROOT_DIR/bin/qt-cmake" -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="$QT_HOST_ROOT"
 
       - name: Build
         run: cmake --build build --parallel

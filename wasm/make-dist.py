@@ -12,7 +12,6 @@ served stale, and it always points at assets that match it.
 
 import hashlib
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -85,10 +84,15 @@ def main(build_dir: str, out_dir: str) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
-    # Clean previous output to avoid accumulating stale hashed files
-    if out.exists():
-        shutil.rmtree(out)
+    # Remove stale outputs of earlier runs, and only those: out-dir may be any
+    # directory, so never delete files this script did not write.
     out.mkdir(parents=True, exist_ok=True)
+    generated = re.compile(
+        rf"(?:{re.escape(APP)}\.[0-9a-f]{{8}}\.(?:wasm|js)|qtloader\.[0-9a-f]{{8}}\.js|index\.html)"
+    )
+    for f in out.iterdir():
+        if f.is_file() and generated.fullmatch(f.name):
+            f.unlink()
 
     (out / wasm_name).write_bytes(wasm)
     (out / js_name).write_text(js, encoding="utf-8")

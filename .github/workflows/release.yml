@@ -43,7 +43,8 @@ jobs:
       - name: Deploy (windeployqt)
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item build\Release\Snowflake3D.exe dist          windeployqt --release --compiler-runtime --qmldir qml dist\Snowflake3D.exe
+          Copy-Item build\Release\Snowflake3D.exe dist\
+          windeployqt --release --compiler-runtime --qmldir qml dist\Snowflake3D.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package zip
@@ -64,7 +65,9 @@ jobs:
       - name: Install system deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ninja-build             libgl1-mesa-dev libxkbcommon-dev libvulkan-dev             libxcb-cursor0 libfuse2
+          sudo apt-get install -y build-essential ninja-build \
+            libgl1-mesa-dev libxkbcommon-dev libvulkan-dev \
+            libxcb-cursor0 libfuse2
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -90,7 +93,13 @@ jobs:
           export QML_SOURCES_PATHS="$PWD/qml"
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
           export OUTPUT="Snowflake3D-linux-x86_64.AppImage"
-          ./linuxdeploy-x86_64.AppImage             --appdir AppDir             -e build/Snowflake3D             -d packaging/Snowflake3D.desktop             -i packaging/Snowflake3D.png             --plugin qt             --output appimage
+          ./linuxdeploy-x86_64.AppImage \
+            --appdir AppDir \
+            -e build/Snowflake3D \
+            -d packaging/Snowflake3D.desktop \
+            -i packaging/Snowflake3D.png \
+            --plugin qt \
+            --output appimage
           test -f Snowflake3D-linux-x86_64.AppImage
 
       - uses: actions/upload-artifact@v7
