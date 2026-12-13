@@ -61,6 +61,11 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("sim", &sim);
     engine.rootContext()->setContextProperty("sim3d", &sim3d);
     engine.rootContext()->setContextProperty("hexPrism", &hexPrism);
+#ifdef Q_OS_WASM
+    engine.rootContext()->setContextProperty("isWasm", true);
+#else
+    engine.rootContext()->setContextProperty("isWasm", false);
+#endif
     engine.loadFromModule("SnowflakeApp", "Main");
 
     if (engine.rootObjects().isEmpty())

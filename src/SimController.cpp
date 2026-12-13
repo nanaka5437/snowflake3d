@@ -208,6 +208,14 @@ bool SimController::atBoundary() const {
     return model()->grownRadius() >= static_cast<int>(model()->radius() * 0.94);
 }
 
+bool SimController::atCap() const {
+    return model()->radius() >= capRadius_;
+}
+
+QString SimController::urlToLocalFile(const QUrl &fileUrl) const {
+    return fileUrl.toLocalFile();
+}
+
 void SimController::refreshMesh() {
     instancing_->refresh();
 }

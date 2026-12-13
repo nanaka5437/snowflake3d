@@ -181,6 +181,10 @@ int Sim3DController::growthPercent() const {
 bool Sim3DController::atBoundary() const {
     return model()->grownRadius() >= static_cast<int>(model()->radius() * 0.94);
 }
+
+bool Sim3DController::atCap() const {
+    return model()->radius() >= capRadius_;
+}
 void Sim3DController::refreshMesh() {
     instancing_->refresh();
 }
