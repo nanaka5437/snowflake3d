@@ -47,6 +47,17 @@ qt_add_qml_module(Snowflake3D
         qml/Main.qml
 )
 
+# アプリアイコン: ウィンドウ用(全プラットフォーム、:/icons/Snowflake3D.png)と Windows exe 用(.rc)。
+# 元画像は packaging/Snowflake3D.png(AppImage と共用)。.ico は tools/make_icons.py で再生成する。
+qt_add_resources(Snowflake3D "icons"
+    PREFIX "/icons"
+    BASE packaging
+    FILES packaging/Snowflake3D.png
+)
+if(WIN32)
+    target_sources(Snowflake3D PRIVATE resources/Snowflake3D.rc)
+endif()
+
 target_link_libraries(Snowflake3D PRIVATE
     Qt6::Quick
     Qt6::Quick3D
