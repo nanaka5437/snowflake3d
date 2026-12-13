@@ -23,6 +23,7 @@ void ReiterModel::reset() {
 }
 
 void ReiterModel::grow(int newRadius) {
+    if (newRadius <= R_) return;
     const int oldD = D_, oldC = c_;
     R_ = newRadius; D_ = 2 * (R_ + 1) + 1; c_ = R_ + 1;
     buildCanonMap();
@@ -93,10 +94,11 @@ std::vector<ParamSpec> ReiterModel::params() const {
 }
 
 void ReiterModel::setParam(int index, double v) {
+    if (!std::isfinite(v)) return;
     switch (index) {
-    case 0: alpha = v; break;
-    case 1: beta = v; break;
-    case 2: gamma = v; break;
+    case 0: alpha = std::clamp(v, 0.5, 2.0); break;
+    case 1: beta = std::clamp(v, 0.3, 0.8); break;
+    case 2: gamma = std::clamp(v, 0.0, 0.01); break;
     }
 }
 

@@ -56,7 +56,7 @@ public:
 class HexLattice : public CrystalModel {
 public:
     explicit HexLattice(int radius)
-        : R_(radius), D_(2 * (radius + 1) + 1), c_(radius + 1) {
+        : R_(std::max(1, radius)), D_(2 * (R_ + 1) + 1), c_(R_ + 1) {
         buildCanonMap();
     }
 
@@ -74,24 +74,28 @@ public:
     int seedType() const override { return seedType_; }
     int seedSize() const override { return seedSize_; }
     void setSeed(int type, int size) override {
-        seedType_ = type;
+        seedType_ = std::clamp(type, 0, 3);
         seedSize_ = std::max(1, size);
     }
     // 各シードセルの軸オフセット(dq,dr)を fn に渡す。
     template <class Fn>
     void forEachSeed(Fn &&fn) const {
+        const int sz = std::min(seedSize_, R_);
         if (seedType_ == 0) { fn(0, 0); return; }       // 点
         if (seedType_ == 3) {                            // 星(6 本腕)
             fn(0, 0);
-            for (int k = 0; k < 6; ++k)
-                fn(dqN_[k] * seedSize_, drN_[k] * seedSize_);
+            for (int k = 0; k < 6; ++k) {
+                const int dq = dqN_[k] * sz, dr = drN_[k] * sz;
+                if (inHex(dq, dr)) fn(dq, dr);
+            }
             return;
         }
-        for (int dr = -seedSize_; dr <= seedSize_; ++dr)
-            for (int dq = -seedSize_; dq <= seedSize_; ++dq) {
+        for (int dr = -sz; dr <= sz; ++dr)
+            for (int dq = -sz; dq <= sz; ++dq) {
                 const int hd = hexDistance(dq, dr);
-                if (seedType_ == 1 && hd <= seedSize_) fn(dq, dr); // 六角形
-                if (seedType_ == 2 && hd == seedSize_) fn(dq, dr); // 環
+                if (!inHex(dq, dr)) continue;
+                if (seedType_ == 1 && hd <= sz) fn(dq, dr); // 六角形
+                if (seedType_ == 2 && hd == sz) fn(dq, dr); // 環
             }
     }
 

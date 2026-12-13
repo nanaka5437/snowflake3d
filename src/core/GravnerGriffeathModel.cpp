@@ -34,6 +34,7 @@ void GravnerGriffeathModel::reset() {
 }
 
 void GravnerGriffeathModel::grow(int newRadius) {
+    if (newRadius <= R_) return;
     const int oldD = D_, oldC = c_;
     R_ = newRadius; D_ = 2 * (R_ + 1) + 1; c_ = R_ + 1;
     buildCanonMap();
@@ -181,15 +182,16 @@ std::vector<ParamSpec> GravnerGriffeathModel::params() const {
 }
 
 void GravnerGriffeathModel::setParam(int index, double v) {
+    if (!std::isfinite(v)) return;
     switch (index) {
-    case 0: rho = v; break;
-    case 1: kappa = v; break;
-    case 2: beta = v; break;
-    case 3: alpha = v; break;
-    case 4: theta = v; break;
-    case 5: mu = v; break;
-    case 6: gam = v; break;
-    case 7: sigma = v; break;
+    case 0: rho = std::clamp(v, 0.30, 0.90); break;
+    case 1: kappa = std::clamp(v, 0.0, 0.10); break;
+    case 2: beta = std::clamp(v, 1.0, 3.0); break;
+    case 3: alpha = std::clamp(v, 0.0, 1.0); break;
+    case 4: theta = std::clamp(v, 0.0, 0.10); break;
+    case 5: mu = std::clamp(v, 0.0, 0.20); break;
+    case 6: gam = std::clamp(v, 0.0, 0.01); break;
+    case 7: sigma = std::clamp(v, 0.0, 0.10); break;
     }
 }
 

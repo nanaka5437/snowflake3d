@@ -21,6 +21,7 @@ void Reiter3DModel::reset() {
 }
 
 void Reiter3DModel::grow(int newRadius) {
+    if (newRadius <= R_) return;
     const int oldD = D_, oldC = c_;
     R_ = newRadius; D_ = 2 * (R_ + 1) + 1; c_ = R_ + 1;
     buildCanonMap();
@@ -105,11 +106,12 @@ std::vector<ParamSpec> Reiter3DModel::params() const {
 }
 
 void Reiter3DModel::setParam(int index, double v) {
+    if (!std::isfinite(v)) return;
     switch (index) {
-    case 0: vbias = v; break;
-    case 1: alpha = v; break;
-    case 2: beta = v; break;
-    case 3: gamma = v; break;
+    case 0: vbias = std::clamp(v, 0.02, 1.0); break;
+    case 1: alpha = std::clamp(v, 0.5, 2.0); break;
+    case 2: beta = std::clamp(v, 0.3, 0.8); break;
+    case 3: gamma = std::clamp(v, 0.0, 0.01); break;
     }
 }
 
@@ -119,9 +121,9 @@ std::vector<std::string> Reiter3DModel::presetNames() const {
 
 void Reiter3DModel::applyPreset(int i) {
     switch (i) {
-    case 0: vbias = 0.04; break;
-    case 1: vbias = 0.10; break;
-    case 2: vbias = 0.25; break;
-    case 3: vbias = 0.60; break;
+    case 0: alpha = 1.0; beta = 0.40; gamma = 0.001; vbias = 0.04; break;
+    case 1: alpha = 1.0; beta = 0.40; gamma = 0.001; vbias = 0.10; break;
+    case 2: alpha = 1.0; beta = 0.40; gamma = 0.001; vbias = 0.25; break;
+    case 3: alpha = 1.0; beta = 0.40; gamma = 0.001; vbias = 0.60; break;
     }
 }
