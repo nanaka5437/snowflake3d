@@ -30,6 +30,7 @@ void GravnerGriffeathModel::reset() {
         const int o = index(c_ + dq, c_ + dr);
         a_[o] = 1; cm_[o] = 1.0; d_[o] = 0.0;
     });
+    rng_.seed(12345);
     steps_ = 0;
     radiusCacheStep_ = -1;
 }
@@ -168,7 +169,7 @@ void GravnerGriffeathModel::step() {
             }
     }
 
-    // ===== D6 対称化 =====
+    // ===== D6 対称化 =====(ノイズ σ>0 でも対称化する: 揺らぎは 6 腕に共通の形で残る)
     if (enforceSymmetry) {
         symmetrizeField(a_);
         symmetrizeField(b_);

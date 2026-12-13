@@ -84,10 +84,9 @@ public:
         if (seedType_ == 0) { fn(0, 0); return; }       // 点
         if (seedType_ == 3) {                            // 星(6 本腕)
             fn(0, 0);
-            for (int k = 0; k < 6; ++k) {
-                const int dq = dqN_[k] * sz, dr = drN_[k] * sz;
-                if (inHex(dq, dr)) fn(dq, dr);
-            }
+            for (int k = 0; k < 6; ++k)
+                for (int t = 1; t <= sz; ++t)
+                    fn(dqN_[k] * t, drN_[k] * t);
             return;
         }
         for (int dr = -sz; dr <= sz; ++dr)
