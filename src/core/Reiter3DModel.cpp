@@ -56,8 +56,8 @@ void Reiter3DModel::step() {
                 const bool vert =
                     frozenAt(qi, ri, z + 1) || frozenAt(qi, ri, z - 1);
 
-                // 水平支持があれば高速、垂直のみは vbias で抑制(板状化)
-                fast_[idx] = (self || horiz) ? 1 : 0;
+                // 垂直のみで成長する前線(!self && !horiz && vert)のみ vbias で抑制(板状化)
+                fast_[idx] = (!self && !horiz && vert) ? 0 : 1;
 
                 if (self || horiz || vert) {
                     v_[idx] = s_[idx] + gamma;

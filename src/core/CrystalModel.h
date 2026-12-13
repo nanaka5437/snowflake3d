@@ -83,8 +83,10 @@ public:
         if (seedType_ == 0) { fn(0, 0); return; }       // 点
         if (seedType_ == 3) {                            // 星(6 本腕)
             fn(0, 0);
+            const int sz = std::min(seedSize_, R_);
             for (int k = 0; k < 6; ++k)
-                fn(dqN_[k] * seedSize_, drN_[k] * seedSize_);
+                for (int t = 1; t <= sz; ++t)
+                    fn(dqN_[k] * t, drN_[k] * t);
             return;
         }
         for (int dr = -seedSize_; dr <= seedSize_; ++dr)

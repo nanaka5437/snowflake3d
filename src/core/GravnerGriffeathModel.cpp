@@ -29,6 +29,7 @@ void GravnerGriffeathModel::reset() {
         const int o = index(c_ + dq, c_ + dr);
         a_[o] = 1; cm_[o] = 1.0; d_[o] = 0.0;
     });
+    rng_.seed(12345);
     steps_ = 0;
     radiusCacheStep_ = -1;
 }
@@ -156,8 +157,8 @@ void GravnerGriffeathModel::step() {
             }
     }
 
-    // ===== D6 対称化 =====
-    if (enforceSymmetry) {
+    // ===== D6 対称化(ノイズ有効時は非対称揺らぎを保持) =====
+    if (enforceSymmetry && sigma <= 0.0) {
         symmetrizeField(a_);
         symmetrizeField(b_);
         symmetrizeField(cm_);
