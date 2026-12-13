@@ -30,10 +30,28 @@ jobs:
           modules: 'qtquick3d qtshadertools'
           cache: true
 
+      # Load the x64 MSVC environment (cl, rc, link, VS-bundled Ninja) for the later
+      # steps: run vcvars64.bat of the newest Visual Studio and export the variables
+      # it changed. Same effect as ilammy/msvc-dev-cmd, whose latest release still
+      # targets the deprecated Node.js 20.
       - name: Set up MSVC
-        uses: ilammy/msvc-dev-cmd@v1
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $env:Path = "$installer;$env:Path"   # vcvars looks vswhere up on PATH
+          $vs = & "$installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio with the C++ x64 tools not found" }
+          $before = @{}
+          Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+          $lines = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
+          if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed ($LASTEXITCODE)" }
+          foreach ($line in $lines) {
+            if ($line -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -ne $Matches[2]) {
+              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+          Write-Host "MSVC environment from $vs"
 
-      # Ninja + MSVC (cl) from the msvc-dev-cmd environment: no dependency on which
+      # Ninja + MSVC (cl) from the environment set up above: no dependency on which
       # Visual Studio version the runner image ships (windows-latest moved to VS 2026).
       # cl is named explicitly so CMake does not pick the runner's MinGW gcc from PATH.
       - name: Configure & build
