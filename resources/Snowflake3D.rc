@@ -1,0 +1,3 @@
+// Windows: exe に埋め込むアイコン(エクスプローラー / タスクバー / Alt+Tab)。
+// .ico は tools/make_icons.py が packaging/Snowflake3D.png から生成する。
+IDI_ICON1 ICON "icons/Snowflake3D.ico"

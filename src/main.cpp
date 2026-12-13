@@ -1,4 +1,5 @@
 #include <QGuiApplication>
+#include <QIcon>
 
 #ifdef Q_OS_WASM
 #include <QFont>
@@ -52,6 +53,7 @@ static void loadJapaneseFont(QGuiApplication &app) {
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("Snowflake3D");
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/Snowflake3D.png"))); // タイトルバー / Linux のタスクバー
 #ifdef Q_OS_WASM
     loadJapaneseFont(app);
 #endif
