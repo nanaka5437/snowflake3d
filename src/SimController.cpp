@@ -5,6 +5,7 @@
 #include "core/GravnerGriffeathModel.h"
 #include "core/ReiterModel.h"
 
+#include <QDataStream>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,6 +13,7 @@
 #include <QVector3D>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -278,10 +280,13 @@ bool SimController::saveConfig(const QUrl &fileUrl) {
     root["params"] = params;
 
     QFile f(path);
-    if (!f.open(QIODevice::WriteOnly)) return false;
-    f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    const QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    const qint64 written = f.write(payload);
+    const bool ok = (written == payload.size()) && f.flush() &&
+                    (f.error() == QFileDevice::NoError);
     f.close();
-    return true;
+    return ok;
 }
 
 bool SimController::loadConfig(const QUrl &fileUrl) {
@@ -345,22 +350,30 @@ bool SimController::exportStl(const QUrl &fileUrl) {
                        [&](const QVector3D &a, const QVector3D &b,
                            const QVector3D &c) { tris.push_back({a, b, c}); });
 
+    if (tris.empty() || tris.size() > std::numeric_limits<quint32>::max())
+        return false;
+
     QFile f(path);
-    if (!f.open(QIODevice::WriteOnly)) return false;
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
 
     char header[80] = {0};
-    f.write(header, 80);
-    quint32 count = static_cast<quint32>(tris.size());
-    f.write(reinterpret_cast<const char *>(&count), 4);
+    if (f.write(header, 80) != 80) { f.close(); return false; }
+    QDataStream ds(&f);
+    ds.setByteOrder(QDataStream::LittleEndian);
+    ds.setFloatingPointPrecision(QDataStream::SinglePrecision);
+    ds << static_cast<quint32>(tris.size());
     for (const auto &t : tris) {
         const QVector3D n =
             QVector3D::crossProduct(t.b - t.a, t.c - t.a).normalized();
-        float buf[12] = {n.x(),   n.y(),   n.z(),   t.a.x(), t.a.y(), t.a.z(),
-                         t.b.x(), t.b.y(), t.b.z(), t.c.x(), t.c.y(), t.c.z()};
-        f.write(reinterpret_cast<const char *>(buf), sizeof(buf));
-        quint16 attr = 0;
-        f.write(reinterpret_cast<const char *>(&attr), 2);
+        ds << n.x() << n.y() << n.z()
+           << t.a.x() << t.a.y() << t.a.z()
+           << t.b.x() << t.b.y() << t.b.z()
+           << t.c.x() << t.c.y() << t.c.z()
+           << static_cast<quint16>(0);
+        if (ds.status() != QDataStream::Ok) { f.close(); return false; }
     }
+    const bool ok = (ds.status() == QDataStream::Ok) && f.flush() &&
+                    (f.error() == QFileDevice::NoError);
     f.close();
-    return true;
+    return ok;
 }

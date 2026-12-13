@@ -24,7 +24,8 @@ HexPrismGeometry::HexPrismGeometry(QQuick3DGeometry *parent)
 
     std::array<QVector3D, 6> top, bot;
     for (int i = 0; i < 6; ++i) {
-        const double ang = M_PI / 180.0 * (60.0 * i - 30.0);
+        constexpr double kPi = 3.14159265358979323846;
+        const double ang = kPi / 180.0 * (60.0 * i - 30.0);
         const float x = static_cast<float>(std::cos(ang));
         const float y = static_cast<float>(std::sin(ang));
         top[i] = QVector3D(x, y, 0.5f);
