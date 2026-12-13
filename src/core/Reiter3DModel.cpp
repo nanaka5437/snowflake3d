@@ -56,8 +56,10 @@ void Reiter3DModel::step() {
                 const bool vert =
                     frozenAt(qi, ri, z + 1) || frozenAt(qi, ri, z - 1);
 
-                // 垂直のみで成長する前線(!self && !horiz && vert)のみ vbias で抑制(板状化)
-                fast_[idx] = (!self && !horiz && vert) ? 0 : 1;
+                // 水平支持(自身凍結 or 面内隣接)があれば高速。それ以外は垂直のみの前線も
+                // 非受容(蒸気)セルも vbias で抑制する。蒸気の面内拡散まで遅くなるのは意図的で、
+                // 既存プリセット(Thin plate 等)の板状形態はこの挙動を前提に調整されている。
+                fast_[idx] = (self || horiz) ? 1 : 0;
 
                 if (self || horiz || vert) {
                     v_[idx] = s_[idx] + gamma;
@@ -85,7 +87,7 @@ void Reiter3DModel::step() {
                 sum += (z - 1 >= 0) ? u_[index(qi, ri, z - 1)] : beta;
                 const double mean = sum / 8.0;
                 double influx = half * (mean - u_[idx]); // 拡散流入
-                // 垂直のみで成長する前線は influx を vbias 倍に抑制
+                // 水平支持のないセル(垂直のみの前線・蒸気)は influx を vbias 倍に抑制
                 if (!fast_[idx]) influx *= vbias;
                 s_[idx] = (u_[idx] + influx) + v_[idx];
             }
