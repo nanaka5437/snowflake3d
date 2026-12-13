@@ -33,17 +33,20 @@ jobs:
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
 
+      # Ninja + MSVC (cl) from the msvc-dev-cmd environment: no dependency on which
+      # Visual Studio version the runner image ships (windows-latest moved to VS 2026).
+      # cl is named explicitly so CMake does not pick the runner's MinGW gcc from PATH.
       - name: Configure & build
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=cl -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build build --config Release
+          cmake --build build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Deploy (windeployqt)
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item build\Release\Snowflake3D.exe dist\
+          Copy-Item build\Snowflake3D.exe dist\
           windeployqt --release --compiler-runtime --qmldir qml dist\Snowflake3D.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

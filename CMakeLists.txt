@@ -6,6 +6,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
+# MSVC はBOM なしソースを OS のコードページで読む(日本語 Windows では CP932 で
+# 日本語コメントが構文を壊す)。ソースも文字列リテラルも UTF-8 として扱わせる。
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 find_package(Qt6 REQUIRED COMPONENTS Quick Quick3D QuickControls2)
 if(NOT EMSCRIPTEN)
     find_package(OpenMP)
