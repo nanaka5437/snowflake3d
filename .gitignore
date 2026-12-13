@@ -35,3 +35,11 @@ Thumbs.db
 !docs/*.png
 !packaging/
 !packaging/*.png
+
+# Packaging / WASM distribution & Python cache
+/dist/
+/AppDir/
+*.AppImage
+*.zip
+__pycache__/
+*.py[cod]

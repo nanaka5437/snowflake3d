@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, height=device-height, user-scalable=0">
 <meta name="theme-color" content="#16263f">
-<meta name="description" content="NASA JPL の軌道要素で太陽系の惑星配置を可視化する Snowflake 3D の Web 版。">
+<meta name="description" content="雪の結晶の成長を 2.5D / 完全 3D でシミュレーション・観察できる Snowflake 3D の Web 版。">
 <title>Snowflake 3D</title>
 <style>
   html, body {
@@ -63,6 +63,8 @@ async function init() {
     const loading = document.querySelector('#loading');
     const screen  = document.querySelector('#screen');
     const status  = document.querySelector('#status');
+    const spinner = document.querySelector('.spinner');
+    const hint    = document.querySelector('#hint');
 
     try {
         await qtLoad({
@@ -73,8 +75,10 @@ async function init() {
                 },
                 onExit: exitData => {
                     status.textContent = 'Application exit'
-                        + (exitData.code !== undefined ? ` with code ${exitData.code}` : '')
-                        + (exitData.text !== undefined ? ` (${exitData.text})` : '');
+                        + (exitData?.code !== undefined ? ` with code ${exitData.code}` : '')
+                        + (exitData?.text !== undefined ? ` (${exitData.text})` : '');
+                    if (spinner) spinner.style.display = 'none';
+                    if (hint) hint.style.display = 'none';
                     loading.style.display = 'flex';
                     screen.style.display  = 'none';
                 },
@@ -84,7 +88,11 @@ async function init() {
         });
     } catch (e) {
         console.error(e);
+        if (spinner) spinner.style.display = 'none';
+        if (hint) hint.style.display = 'none';
         status.textContent = 'Failed to start: ' + e;
+        loading.style.display = 'flex';
+        screen.style.display  = 'none';
     }
 }
 </script>

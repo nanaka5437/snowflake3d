@@ -141,10 +141,12 @@ snowflake3d/
 │   ├── main.cpp                       # エントリ。QML 登録・IBL プロバイダ登録
 │   ├── EnvProvider.h                  # 手続き生成のスタジオ環境マップ(IBL)
 │   ├── SimController.{h,cpp}           # 2D シミュレーション駆動・パラメータ公開・エクスポート
-│   ├── SnowflakeGeometry.{h,cpp}      # 2.5D 結晶メッシュ(QQuick3DGeometry)
-│   ├── MeshBuilder.h                   # 六角柱メッシュ生成(GPU/STL 共有)
+│   ├── HexPrismGeometry.{h,cpp}        # 単位六角柱メッシュ(QQuick3DGeometry)
+│   ├── InstanceColor.h                 # インスタンス色計算(Ice/Spectrum/Thickness)
+│   ├── SnowflakeInstancing.{h,cpp}     # 2.5D 結晶インスタンシング(QQuick3DInstancing)
+│   ├── MeshBuilder.h                   # 六角柱メッシュ生成(STL 出力用)
 │   ├── Sim3DController.{h,cpp}         # 3D シミュレーション駆動
-│   ├── Voxel3DGeometry.{h,cpp}        # 3D ボクセル結晶メッシュ(面カリング)
+│   ├── Voxel3DInstancing.{h,cpp}       # 3D ボクセル結晶インスタンシング
 │   └── core/                           # ★ Qt 非依存のシミュレーションコア
 │       ├── CrystalModel.h              # 2D 抽象基底 + 六角格子土台
 │       ├── ReiterModel.{h,cpp}         # Reiter (2005) 2D
