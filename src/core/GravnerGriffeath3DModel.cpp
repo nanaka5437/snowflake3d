@@ -51,7 +51,9 @@ void GravnerGriffeath3DModel::step() {
     const double halfT = thickness * 0.5; // 垂直核形成を許す中心からの層数
 
     // ===== (i) 拡散(反射境界、垂直は重み wv) =====
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int z = 0; z < Hz_; ++z)
         for (int ri = 0; ri < D_; ++ri)
             for (int qi = 0; qi < D_; ++qi) {
@@ -76,7 +78,9 @@ void GravnerGriffeath3DModel::step() {
     d_.swap(dn_);
 
     // 境界マスク(非付着 + 8 近傍に付着あり)
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int z = 0; z < Hz_; ++z)
         for (int ri = 1; ri < D_ - 1; ++ri)
             for (int qi = 1; qi < D_ - 1; ++qi) {
@@ -92,7 +96,9 @@ void GravnerGriffeath3DModel::step() {
             }
 
     // ===== (ii) 凍結 =====
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int z = 0; z < Hz_; ++z)
         for (int ri = 1; ri < D_ - 1; ++ri)
             for (int qi = 1; qi < D_ - 1; ++qi) {
@@ -104,7 +110,9 @@ void GravnerGriffeath3DModel::step() {
             }
 
     // ===== (iii) 付着(面内 GG 規則 + 垂直抑制) =====
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int z = 0; z < Hz_; ++z)
         for (int ri = 1; ri < D_ - 1; ++ri)
             for (int qi = 1; qi < D_ - 1; ++qi) {
@@ -147,7 +155,9 @@ void GravnerGriffeath3DModel::step() {
     }
 
     // ===== (iv) 融解 =====
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int z = 0; z < Hz_; ++z)
         for (int ri = 1; ri < D_ - 1; ++ri)
             for (int qi = 1; qi < D_ - 1; ++qi) {

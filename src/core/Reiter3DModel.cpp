@@ -33,7 +33,9 @@ void Reiter3DModel::grow(int newRadius) {
 
 void Reiter3DModel::step() {
     // 1) 受容性判定 + u/v 分離 + 成長方向フラグ
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int z = 0; z < Hz_; ++z) {
         for (int ri = 0; ri < D_; ++ri) {
             for (int qi = 0; qi < D_; ++qi) {
@@ -72,7 +74,9 @@ void Reiter3DModel::step() {
 
     // 2) 拡散(非受容部 u を 8 近傍平均) + 3) 合成
     const double half = alpha * 0.5;
+#ifdef _OPENMP
 #pragma omp parallel for schedule(static)
+#endif
     for (int z = 0; z < Hz_; ++z) {
         for (int ri = 1; ri < D_ - 1; ++ri) {
             for (int qi = 1; qi < D_ - 1; ++qi) {
