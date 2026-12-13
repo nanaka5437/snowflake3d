@@ -31,6 +31,7 @@ void GravnerGriffeath3DModel::reset() {
 }
 
 void GravnerGriffeath3DModel::grow(int newRadius) {
+    if (newRadius <= R_) return;
     const int oldD = D_, oldC = c_;
     R_ = newRadius; D_ = 2 * (R_ + 1) + 1; c_ = R_ + 1;
     buildCanonMap();
@@ -193,15 +194,16 @@ std::vector<ParamSpec> GravnerGriffeath3DModel::params() const {
 }
 
 void GravnerGriffeath3DModel::setParam(int index, double v) {
+    if (!std::isfinite(v)) return;
     switch (index) {
-    case 0: thickness = v; break;
-    case 1: rho = v; break;
-    case 2: kappa = v; break;
-    case 3: beta = v; break;
-    case 4: alpha = v; break;
-    case 5: theta = v; break;
-    case 6: mu = v; break;
-    case 7: gam = v; break;
+    case 0: thickness = std::clamp(v, 1.0, 25.0); break;
+    case 1: rho = std::clamp(v, 0.30, 0.90); break;
+    case 2: kappa = std::clamp(v, 0.0, 0.10); break;
+    case 3: beta = std::clamp(v, 1.0, 3.0); break;
+    case 4: alpha = std::clamp(v, 0.0, 1.0); break;
+    case 5: theta = std::clamp(v, 0.0, 0.10); break;
+    case 6: mu = std::clamp(v, 0.0, 0.20); break;
+    case 7: gam = std::clamp(v, 0.0, 0.01); break;
     }
 }
 
