@@ -11,11 +11,17 @@
 #include <QVariantMap>
 #include <QVector3D>
 #include <algorithm>
+#include <cmath>
 #include <vector>
+
+namespace {
+constexpr int kInitialRadius2D = 160;
+constexpr qint64 kMaxConfigBytes = 1024 * 1024;
+}
 
 SimController::SimController(QObject *parent)
     : QObject(parent), instancing_(std::make_unique<SnowflakeInstancing>()) {
-    constexpr int kRadius = 160;
+    constexpr int kRadius = kInitialRadius2D;
     models_.push_back(std::make_unique<ReiterModel>(kRadius));
     models_.push_back(std::make_unique<GravnerGriffeathModel>(kRadius));
     instancing_->setModel(model());
@@ -80,7 +86,7 @@ void SimController::setModelIndex(int i) {
     timer_.stop();
     modelIndex_ = i;
     instancing_->setModel(model());
-    model()->reset();
+    resetCurrentModel();
     refreshMesh();
     emit modelChanged();
     emit seedChanged();
@@ -89,6 +95,8 @@ void SimController::setModelIndex(int i) {
 }
 
 void SimController::setThickness(double v) {
+    if (!std::isfinite(v)) return;
+    v = std::clamp(v, 1.0, 20.0);
     if (instancing_->heightScale == v) return;
     instancing_->heightScale = v;
     emit thicknessChanged();
@@ -96,20 +104,25 @@ void SimController::setThickness(double v) {
 }
 
 void SimController::setSpeed(int stepsPerTick) {
-    if (speed_ == stepsPerTick) return;
-    speed_ = std::max(1, stepsPerTick);
+    const int clamped = std::clamp(stepsPerTick, 1, 20);
+    if (speed_ == clamped) return;
+    speed_ = clamped;
     emit speedChanged();
 }
 
 void SimController::setParam(int index, double v) {
-    model()->setParam(index, v);
+    if (!std::isfinite(v)) return;
+    const auto specs = model()->params();
+    if (index < 0 || index >= static_cast<int>(specs.size())) return;
+    model()->setParam(index, std::clamp(v, specs[index].minV, specs[index].maxV));
 }
 
 void SimController::applyPreset(int index) {
+    if (index < 0 || index >= presetNames().size()) return;
     const bool wasRunning = timer_.isActive();
     timer_.stop();
     model()->applyPreset(index);
-    model()->reset();
+    resetCurrentModel();
     refreshMesh();
     emit modelChanged(); // パラメータ値の再読込
     emit stepped();
@@ -124,33 +137,61 @@ void SimController::stop() {
     if (timer_.isActive()) { timer_.stop(); emit runningChanged(); }
 }
 
+void SimController::resetCurrentModel() {
+    if (model()->radius() != kInitialRadius2D) {
+        const auto specs = model()->params();
+        const int st = model()->seedType();
+        const int ss = model()->seedSize();
+        if (modelIndex_ == 0)
+            models_[modelIndex_] = std::make_unique<ReiterModel>(kInitialRadius2D);
+        else
+            models_[modelIndex_] = std::make_unique<GravnerGriffeathModel>(kInitialRadius2D);
+        for (int i = 0; i < static_cast<int>(specs.size()); ++i)
+            model()->setParam(i, specs[i].value);
+        model()->setSeed(st, ss);
+        instancing_->setModel(model());
+    }
+    model()->reset();
+}
+
+bool SimController::handleBoundary() {
+    if (!atBoundary()) return false;
+    const int R = model()->radius();
+    if (autoExpand_ && R < capRadius_) {
+        model()->grow(std::min(capRadius_, R + expandStep_));
+        return false;
+    }
+    if (timer_.isActive()) {
+        timer_.stop();
+        return true;
+    }
+    return false;
+}
+
 void SimController::stepOnce() {
     model()->step();
+    const bool stopped = handleBoundary();
     refreshMesh();
     emit stepped();
+    if (stopped) emit runningChanged();
 }
 
 void SimController::reset() {
     const bool wasRunning = timer_.isActive();
     timer_.stop();
-    model()->reset();
+    resetCurrentModel();
     refreshMesh();
     emit stepped();
     if (wasRunning) emit runningChanged();
 }
 
 void SimController::advance() {
-    for (int i = 0; i < speed_; ++i)
-        model()->step();
-    // 格子端に達したら自動拡張(または上限で自動停止)
     bool stopped = false;
-    if (atBoundary()) {
-        const int R = model()->radius();
-        if (autoExpand_ && R < capRadius_)
-            model()->grow(std::min(capRadius_, R + expandStep_));
-        else if (timer_.isActive()) {
-            timer_.stop();
+    for (int i = 0; i < speed_; ++i) {
+        model()->step();
+        if (handleBoundary()) {
             stopped = true;
+            break;
         }
     }
     refreshMesh();
@@ -161,6 +202,7 @@ void SimController::advance() {
 int SimController::colorMode() const { return instancing_->colorMode; }
 
 void SimController::setColorMode(int v) {
+    if (v < 0 || v >= colorModeNames().size()) return;
     if (instancing_->colorMode == v) return;
     instancing_->colorMode = v;
     refreshMesh();
@@ -177,25 +219,29 @@ int SimController::seedType() const { return model()->seedType(); }
 int SimController::seedSize() const { return model()->seedSize(); }
 
 void SimController::setSeedType(int v) {
+    if (v < 0 || v >= seedNames().size()) return;
     if (model()->seedType() == v) return;
+    const bool wasRunning = timer_.isActive();
     timer_.stop();
     model()->setSeed(v, model()->seedSize());
-    model()->reset();
+    resetCurrentModel();
     refreshMesh();
     emit seedChanged();
     emit stepped();
-    emit runningChanged();
+    if (wasRunning) emit runningChanged();
 }
 
 void SimController::setSeedSize(int v) {
-    if (model()->seedSize() == v) return;
+    const int clamped = std::clamp(v, 1, std::max(1, model()->radius()));
+    if (model()->seedSize() == clamped) return;
+    const bool wasRunning = timer_.isActive();
     timer_.stop();
-    model()->setSeed(model()->seedType(), v);
-    model()->reset();
+    model()->setSeed(model()->seedType(), clamped);
+    resetCurrentModel();
     refreshMesh();
     emit seedChanged();
     emit stepped();
-    emit runningChanged();
+    if (wasRunning) emit runningChanged();
 }
 
 int SimController::growthPercent() const {
@@ -206,6 +252,10 @@ int SimController::growthPercent() const {
 
 bool SimController::atBoundary() const {
     return model()->grownRadius() >= static_cast<int>(model()->radius() * 0.94);
+}
+
+bool SimController::atCap() const {
+    return model()->radius() >= capRadius_;
 }
 
 void SimController::refreshMesh() {
@@ -240,38 +290,48 @@ bool SimController::loadConfig(const QUrl &fileUrl) {
 
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) return false;
+    if (f.size() > kMaxConfigBytes) return false;
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
     f.close();
     if (!doc.isObject()) return false;
     const QJsonObject root = doc.object();
 
+    const bool wasRunning = timer_.isActive();
     timer_.stop();
 
     int mi = root.value("modelIndex").toInt(modelIndex_);
     if (mi < 0 || mi >= static_cast<int>(models_.size())) mi = modelIndex_;
     modelIndex_ = mi;
+    instancing_->setModel(model());
 
-    // パラメータを名前で突合して適用
+    // パラメータを名前で突合して適用(範囲クランプ付き)
     const QJsonObject params = root.value("params").toObject();
     const auto specs = model()->params();
     for (int i = 0; i < static_cast<int>(specs.size()); ++i) {
         const QString key = QString::fromUtf8(specs[i].name.c_str());
-        if (params.contains(key))
-            model()->setParam(i, params.value(key).toDouble(specs[i].value));
+        if (params.contains(key)) {
+            const double val = params.value(key).toDouble(specs[i].value);
+            if (std::isfinite(val))
+                model()->setParam(i, std::clamp(val, specs[i].minV, specs[i].maxV));
+        }
     }
 
-    if (root.contains("thickness"))
-        instancing_->heightScale = root.value("thickness").toDouble(instancing_->heightScale);
+    if (root.contains("thickness")) {
+        const double t = root.value("thickness").toDouble(instancing_->heightScale);
+        if (std::isfinite(t))
+            instancing_->heightScale = std::clamp(t, 1.0, 20.0);
+    }
     if (root.contains("speed"))
-        speed_ = std::max(1, root.value("speed").toInt(speed_));
+        speed_ = std::clamp(root.value("speed").toInt(speed_), 1, 20);
 
-    model()->reset();
+    resetCurrentModel();
     refreshMesh();
     emit modelChanged();
+    emit seedChanged();
     emit thicknessChanged();
     emit speedChanged();
     emit stepped();
-    emit runningChanged();
+    if (wasRunning) emit runningChanged();
     return true;
 }
 

@@ -27,6 +27,7 @@ class SimController : public QObject {
     Q_PROPERTY(int speed READ speed WRITE setSpeed NOTIFY speedChanged)
     Q_PROPERTY(int growthPercent READ growthPercent NOTIFY stepped)
     Q_PROPERTY(bool atBoundary READ atBoundary NOTIFY stepped)
+    Q_PROPERTY(bool atCap READ atCap NOTIFY stepped)
     Q_PROPERTY(bool autoExpand READ autoExpand WRITE setAutoExpand NOTIFY autoExpandChanged)
     Q_PROPERTY(int seedType READ seedType WRITE setSeedType NOTIFY seedChanged)
     Q_PROPERTY(int seedSize READ seedSize WRITE setSeedSize NOTIFY seedChanged)
@@ -49,6 +50,7 @@ public:
     int speed() const { return speed_; }
     int growthPercent() const;
     bool atBoundary() const;
+    bool atCap() const;
     bool autoExpand() const { return autoExpand_; }
     int seedType() const;
     int seedSize() const;
@@ -87,6 +89,8 @@ signals:
 
 private:
     void advance();
+    bool handleBoundary();
+    void resetCurrentModel();
     void refreshMesh();
     CrystalModel *model() const;
 

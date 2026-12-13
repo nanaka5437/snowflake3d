@@ -6,11 +6,19 @@
 
 #include <QVariantMap>
 #include <algorithm>
+#include <cmath>
+
+namespace {
+constexpr int kReiter3DRadius = 48;
+constexpr int kReiter3DLayers = 49;
+constexpr int kGG3DRadius = 60;
+constexpr int kGG3DLayers = 41;
+}
 
 Sim3DController::Sim3DController(QObject *parent)
     : QObject(parent), instancing_(std::make_unique<Voxel3DInstancing>()) {
-    models_.push_back(std::make_unique<Reiter3DModel>(48, 49));
-    models_.push_back(std::make_unique<GravnerGriffeath3DModel>(60, 41));
+    models_.push_back(std::make_unique<Reiter3DModel>(kReiter3DRadius, kReiter3DLayers));
+    models_.push_back(std::make_unique<GravnerGriffeath3DModel>(kGG3DRadius, kGG3DLayers));
     instancing_->setModel(model());
 
     timer_.setInterval(40);
@@ -71,7 +79,7 @@ void Sim3DController::setModelIndex(int i) {
     timer_.stop();
     modelIndex_ = i;
     instancing_->setModel(model());
-    model()->reset();
+    resetCurrentModel();
     refreshMesh();
     emit modelChanged();
     emit seedChanged();
@@ -80,20 +88,25 @@ void Sim3DController::setModelIndex(int i) {
 }
 
 void Sim3DController::setSpeed(int v) {
-    if (speed_ == v) return;
-    speed_ = std::max(1, v);
+    const int clamped = std::clamp(v, 1, 10);
+    if (speed_ == clamped) return;
+    speed_ = clamped;
     emit speedChanged();
 }
 
 void Sim3DController::setParam(int index, double v) {
-    model()->setParam(index, v);
+    if (!std::isfinite(v)) return;
+    const auto specs = model()->params();
+    if (index < 0 || index >= static_cast<int>(specs.size())) return;
+    model()->setParam(index, std::clamp(v, specs[index].minV, specs[index].maxV));
 }
 
 void Sim3DController::applyPreset(int index) {
+    if (index < 0 || index >= presetNames().size()) return;
     const bool wasRunning = timer_.isActive();
     timer_.stop();
     model()->applyPreset(index);
-    model()->reset();
+    resetCurrentModel();
     refreshMesh();
     emit modelChanged();
     emit stepped();
@@ -106,25 +119,60 @@ void Sim3DController::start() {
 void Sim3DController::stop() {
     if (timer_.isActive()) { timer_.stop(); emit runningChanged(); }
 }
+void Sim3DController::resetCurrentModel() {
+    const int initR = (modelIndex_ == 0) ? kReiter3DRadius : kGG3DRadius;
+    if (model()->radius() != initR) {
+        const auto specs = model()->params();
+        const int st = model()->seedType();
+        const int ss = model()->seedSize();
+        if (modelIndex_ == 0)
+            models_[modelIndex_] = std::make_unique<Reiter3DModel>(kReiter3DRadius, kReiter3DLayers);
+        else
+            models_[modelIndex_] = std::make_unique<GravnerGriffeath3DModel>(kGG3DRadius, kGG3DLayers);
+        for (int i = 0; i < static_cast<int>(specs.size()); ++i)
+            model()->setParam(i, specs[i].value);
+        model()->setSeed(st, ss);
+        instancing_->setModel(model());
+    }
+    model()->reset();
+}
+
+bool Sim3DController::handleBoundary() {
+    if (!atBoundary()) return false;
+    const int R = model()->radius();
+    if (autoExpand_ && R < capRadius_) {
+        model()->grow(std::min(capRadius_, R + expandStep_));
+        return false;
+    }
+    if (timer_.isActive()) {
+        timer_.stop();
+        return true;
+    }
+    return false;
+}
+
 void Sim3DController::stepOnce() {
-    model()->step(); refreshMesh(); emit stepped();
+    model()->step();
+    const bool stopped = handleBoundary();
+    refreshMesh();
+    emit stepped();
+    if (stopped) emit runningChanged();
 }
 void Sim3DController::reset() {
     const bool wasRunning = timer_.isActive();
     timer_.stop();
-    model()->reset(); refreshMesh(); emit stepped();
+    resetCurrentModel();
+    refreshMesh();
+    emit stepped();
     if (wasRunning) emit runningChanged();
 }
 void Sim3DController::advance() {
-    for (int i = 0; i < speed_; ++i) model()->step();
     bool stopped = false;
-    if (atBoundary()) {
-        const int R = model()->radius();
-        if (autoExpand_ && R < capRadius_)
-            model()->grow(std::min(capRadius_, R + expandStep_));
-        else if (timer_.isActive()) {
-            timer_.stop();
+    for (int i = 0; i < speed_; ++i) {
+        model()->step();
+        if (handleBoundary()) {
             stopped = true;
+            break;
         }
     }
     refreshMesh();
@@ -135,6 +183,7 @@ void Sim3DController::advance() {
 int Sim3DController::colorMode() const { return instancing_->colorMode; }
 
 void Sim3DController::setColorMode(int v) {
+    if (v < 0 || v >= colorModeNames().size()) return;
     if (instancing_->colorMode == v) return;
     instancing_->colorMode = v;
     refreshMesh();
@@ -151,25 +200,29 @@ int Sim3DController::seedType() const { return model()->seedType(); }
 int Sim3DController::seedSize() const { return model()->seedSize(); }
 
 void Sim3DController::setSeedType(int v) {
+    if (v < 0 || v >= seedNames().size()) return;
     if (model()->seedType() == v) return;
+    const bool wasRunning = timer_.isActive();
     timer_.stop();
     model()->setSeed(v, model()->seedSize());
-    model()->reset();
+    resetCurrentModel();
     refreshMesh();
     emit seedChanged();
     emit stepped();
-    emit runningChanged();
+    if (wasRunning) emit runningChanged();
 }
 
 void Sim3DController::setSeedSize(int v) {
-    if (model()->seedSize() == v) return;
+    const int clamped = std::clamp(v, 1, std::max(1, model()->radius()));
+    if (model()->seedSize() == clamped) return;
+    const bool wasRunning = timer_.isActive();
     timer_.stop();
-    model()->setSeed(model()->seedType(), v);
-    model()->reset();
+    model()->setSeed(model()->seedType(), clamped);
+    resetCurrentModel();
     refreshMesh();
     emit seedChanged();
     emit stepped();
-    emit runningChanged();
+    if (wasRunning) emit runningChanged();
 }
 
 int Sim3DController::growthPercent() const {
@@ -180,6 +233,10 @@ int Sim3DController::growthPercent() const {
 
 bool Sim3DController::atBoundary() const {
     return model()->grownRadius() >= static_cast<int>(model()->radius() * 0.94);
+}
+
+bool Sim3DController::atCap() const {
+    return model()->radius() >= capRadius_;
 }
 void Sim3DController::refreshMesh() {
     instancing_->refresh();
