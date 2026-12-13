@@ -157,8 +157,8 @@ void GravnerGriffeathModel::step() {
             }
     }
 
-    // ===== D6 対称化(ノイズ有効時は非対称揺らぎを保持) =====
-    if (enforceSymmetry && sigma <= 0.0) {
+    // ===== D6 対称化 =====(ノイズ σ>0 でも対称化する: 揺らぎは 6 腕に共通の形で残る)
+    if (enforceSymmetry) {
         symmetrizeField(a_);
         symmetrizeField(b_);
         symmetrizeField(cm_);
