@@ -260,6 +260,10 @@ bool SimController::atCap() const {
     return model()->radius() >= capRadius_;
 }
 
+QString SimController::urlToLocalFile(const QUrl &fileUrl) const {
+    return fileUrl.toLocalFile();
+}
+
 void SimController::refreshMesh() {
     instancing_->refresh();
 }

@@ -76,6 +76,7 @@ public slots:
     bool exportStl(const QUrl &fileUrl);
     bool saveConfig(const QUrl &fileUrl);
     bool loadConfig(const QUrl &fileUrl);
+    QString urlToLocalFile(const QUrl &fileUrl) const;
 
 signals:
     void modelChanged();
