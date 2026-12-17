@@ -1,6 +1,6 @@
 # Snowflake 3D
 
-[![Release](https://github.com/nanamitm/snowflake3d/actions/workflows/release.yml/badge.svg)](https://github.com/nanamitm/snowflake3d/actions/workflows/release.yml)
+[![Release](https://github.com/nanaka5437/snowflake3d/actions/workflows/release.yml/badge.svg)](https://github.com/nanaka5437/snowflake3d/actions/workflows/release.yml)
 
 雪の結晶の成長をセルオートマトンでシミュレーションし、**Qt Quick 3D** で任意方向から観察できるデスクトップアプリです。2.5D の高さフィールドと、完全 3D のボクセル結晶の両方に対応します。
 
@@ -40,7 +40,7 @@
 ## Web 版（Qt for WebAssembly）
 
 デスクトップ版と同じアプリを WebAssembly にビルドして GitHub Pages で公開しています：
-**https://nanamitm.github.io/snowflake3d/**
+**https://nanaka5437.github.io/snowflake3d/**
 
 - 2.5D ビューも完全 3D ビューもブラウザ上で動作します（Qt Quick 3D → WebGL 2）
 - 初回ロードは gzip 後で約 10 MB。表示までに十数秒かかることがあります
@@ -89,7 +89,7 @@ python tools/subset_font.py path/to/NotoSansJP.ttf
 
 ## ダウンロード（リリース）
 
-[Releases](https://github.com/nanamitm/snowflake3d/releases) からビルド済みバイナリを入手できます。
+[Releases](https://github.com/nanaka5437/snowflake3d/releases) からビルド済みバイナリを入手できます。
 
 - **Windows**: `Snowflake3D-windows-x64.zip`（展開して `Snowflake3D.exe` を実行）
 - **Linux**: `Snowflake3D-linux-x86_64.AppImage`（実行権限を付けて起動）
