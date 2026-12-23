@@ -48,11 +48,17 @@ qt_add_executable(Snowflake3D
 
 target_include_directories(Snowflake3D PRIVATE src)
 
+# ファイルダイアログは WebAssembly 版では使わない。QtQuick.Dialogs をリンクしないよう除外する。
+set(SNOWFLAKE_QML_FILES qml/Main.qml)
+if(NOT EMSCRIPTEN)
+    list(APPEND SNOWFLAKE_QML_FILES qml/FileDialogs.qml)
+endif()
+
 qt_add_qml_module(Snowflake3D
     URI SnowflakeApp   # 実行ファイル名 Snowflake3D とモジュール用ディレクトリの衝突を避ける(Linux)
     VERSION 1.0
     QML_FILES
-        qml/Main.qml
+        ${SNOWFLAKE_QML_FILES}
 )
 
 # アプリアイコン: ウィンドウ用(全プラットフォーム、:/icons/Snowflake3D.png)と Windows exe 用(.rc)。
@@ -87,9 +93,34 @@ if(EMSCRIPTEN)
         FILES resources/fonts/NotoSansJP-subset.ttf
     )
 
+    # QtQuick3D が QtQuick.Controls 経由で全スタイルを引き込むため、自動検出を止めて
+    # 実際に使う QML プラグインだけをリンクする。QML の import を増やしたらここにも足すこと。
+    set_target_properties(Snowflake3D PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
+    target_link_libraries(Snowflake3D PRIVATE
+        Qt6::qmlplugin
+        Qt6::modelsplugin
+        Qt6::qtquick2plugin
+        Qt6::quickwindow
+        Qt6::qquicklayoutsplugin
+        Qt6::qtquicktemplates2plugin
+        Qt6::qtquickcontrols2implplugin
+        Qt6::qtquickcontrols2basicstyleplugin
+        Qt6::qtquickcontrols2basicstyleimplplugin
+        Qt6::qquick3dplugin
+        Qt6::qtquick3dhelpersplugin
+        Qt6::qtquick3dhelpersimplplugin
+    )
+
+    # 使う画像は PNG だけ(QtGui に内蔵)で、ネットワーク通信もしないため、
+    # 他の画像形式・アイコン・TLS のプラグインはリンクしない。
+    qt_import_plugins(Snowflake3D EXCLUDE_BY_TYPE imageformats iconengines vectorimageformats tls)
+
     set_target_properties(Snowflake3D PROPERTIES
         QT_WASM_INITIAL_MEMORY "128MB"   # Quick3D + 3D ボクセル格子の分
     )
+
+    # サイズ優先でリンク時最適化する。
+    target_link_options(Snowflake3D PRIVATE -Oz)
 
     configure_file(${CMAKE_CURRENT_SOURCE_DIR}/wasm/index.html
                    ${CMAKE_CURRENT_BINARY_DIR}/index.html COPYONLY)

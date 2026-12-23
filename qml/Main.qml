@@ -1,7 +1,6 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import QtQuick.Dialogs
 import QtQuick3D
 import QtQuick3D.Helpers
 
@@ -261,14 +260,14 @@ ApplicationWindow {
                         RowLayout {
                             visible: !isWasm
                             Layout.fillWidth: true
-                            Button { text: "Export STL"; Layout.fillWidth: true; onClicked: stlDialog.open() }
-                            Button { text: "Save PNG"; Layout.fillWidth: true; onClicked: pngDialog.open() }
+                            Button { text: "Export STL"; Layout.fillWidth: true; onClicked: fileDialogs.item.stlDialog.open() }
+                            Button { text: "Save PNG"; Layout.fillWidth: true; onClicked: fileDialogs.item.pngDialog.open() }
                         }
                         RowLayout {
                             visible: !isWasm
                             Layout.fillWidth: true
-                            Button { text: "Save Config"; Layout.fillWidth: true; onClicked: cfgSaveDialog.open() }
-                            Button { text: "Load Config"; Layout.fillWidth: true; onClicked: cfgLoadDialog.open() }
+                            Button { text: "Save Config"; Layout.fillWidth: true; onClicked: fileDialogs.item.cfgSaveDialog.open() }
+                            Button { text: "Load Config"; Layout.fillWidth: true; onClicked: fileDialogs.item.cfgLoadDialog.open() }
                         }
                     }
 
@@ -392,7 +391,7 @@ ApplicationWindow {
                             visible: !isWasm
                             text: "Save PNG"
                             Layout.fillWidth: true
-                            onClicked: pngDialog.open()
+                            onClicked: fileDialogs.item.pngDialog.open()
                         }
                     }
                 }
@@ -415,12 +414,18 @@ ApplicationWindow {
         }
     }
 
-    FileDialog {
-        id: stlDialog
-        fileMode: FileDialog.SaveFile
-        nameFilters: ["STL files (*.stl)"]
-        defaultSuffix: "stl"
-        onAccepted: win.ioStatus = sim.exportStl(selectedFile) ? "" : "STL の保存に失敗しました。"
+    // ファイルの保存・読込はデスクトップ版だけの機能。QtQuick.Dialogs は大きいので
+    // 別ファイルに分け、WebAssembly 版のバイナリには含めない(CMakeLists.txt 参照)。
+    Loader {
+        id: fileDialogs
+        active: !isWasm
+        source: "FileDialogs.qml"
+        onLoaded: item.view = view
+    }
+    Connections {
+        target: fileDialogs.item
+        ignoreUnknownSignals: true
+        function onStatusChanged(message) { win.ioStatus = message; }
     }
 
     // パネルの開閉ボタン（狭い画面のみ）
@@ -436,40 +441,5 @@ ApplicationWindow {
         font.pixelSize: 18
         opacity: 0.9
         onClicked: win.panelCollapsed = !win.panelCollapsed
-    }
-
-    FileDialog {
-        id: pngDialog
-        fileMode: FileDialog.SaveFile
-        nameFilters: ["PNG files (*.png)"]
-        defaultSuffix: "png"
-        onAccepted: {
-            var path = sim.urlToLocalFile(selectedFile);
-            if (!path) {
-                win.ioStatus = "PNG の保存先パスが不正です。";
-                return;
-            }
-            view.grabToImage(function(res) {
-                if (!res || !res.saveToFile(path))
-                    win.ioStatus = "PNG の保存に失敗しました。";
-                else
-                    win.ioStatus = "";
-            });
-        }
-    }
-
-    FileDialog {
-        id: cfgSaveDialog
-        fileMode: FileDialog.SaveFile
-        nameFilters: ["JSON config (*.json)"]
-        defaultSuffix: "json"
-        onAccepted: win.ioStatus = sim.saveConfig(selectedFile) ? "" : "設定の保存に失敗しました。"
-    }
-
-    FileDialog {
-        id: cfgLoadDialog
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["JSON config (*.json)"]
-        onAccepted: win.ioStatus = sim.loadConfig(selectedFile) ? "" : "設定の読み込みに失敗しました。"
     }
 }
